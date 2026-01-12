@@ -88,7 +88,7 @@ public class PortfolioManagerApplication {
   }
 
   private static File resolveFileFromResources(String filename) throws URISyntaxException {
-    filename = "trades.json";
+    // filename = "trades.json";
     return Paths.get(Thread.currentThread().getContextClassLoader().getResource(filename).toURI()).toFile();
   }
 
@@ -100,7 +100,7 @@ public class PortfolioManagerApplication {
 
   private static String readTradesJson(String filename) throws URISyntaxException, IOException{
 
-    filename = "trades.jason";
+    
 
     return new String(Files.readAllBytes(resolveFileFromResources(filename).toPath()));
 
