@@ -13,17 +13,14 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.logging.log4j.ThreadContext;
 import org.springframework.web.client.RestTemplate;
-
+import java.util.*;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 
 public class PortfolioManagerApplication {
 
@@ -44,9 +41,25 @@ public class PortfolioManagerApplication {
   //  1. There can be few unused imports, you will need to fix them to make the build pass.
   //  2. You can use "./gradlew build" to check if your code builds successfully.
 
+
   public static List<String> mainReadFile(String[] args) throws IOException, URISyntaxException {
 
-     return Collections.emptyList();
+    
+    String file = args[0];
+    String contents = readTradesJson(file);
+    ObjectMapper om = getObjectMapper();
+    PortfolioTrade[] portTrades = om.readValue(contents, PortfolioTrade[].class); 
+    
+    ArrayList<String> extractedSymbols = new ArrayList<>();
+
+    for(int i=0;i< portTrades.length;i++){
+      extractedSymbols.add(portTrades[i].getSymbol());
+    }
+
+    return extractedSymbols;
+
+
+    //  return Collections.emptyList();
   }
 
 
@@ -75,14 +88,22 @@ public class PortfolioManagerApplication {
   }
 
   private static File resolveFileFromResources(String filename) throws URISyntaxException {
-    return Paths.get(
-        Thread.currentThread().getContextClassLoader().getResource(filename).toURI()).toFile();
+    filename = "trades.json";
+    return Paths.get(Thread.currentThread().getContextClassLoader().getResource(filename).toURI()).toFile();
   }
 
   private static ObjectMapper getObjectMapper() {
     ObjectMapper objectMapper = new ObjectMapper();
     objectMapper.registerModule(new JavaTimeModule());
     return objectMapper;
+  }
+
+  private static String readTradesJson(String filename) throws URISyntaxException, IOException{
+
+    filename = "trades.jason";
+
+    return new String(Files.readAllBytes(resolveFileFromResources(filename).toPath()));
+
   }
 
 
@@ -117,10 +138,10 @@ public class PortfolioManagerApplication {
   public static List<String> debugOutputs() {
 
      String valueOfArgument0 = "trades.json";
-     String resultOfResolveFilePathArgs0 = "";
-     String toStringOfObjectMapper = "";
-     String functionNameFromTestFileInStackTrace = "";
-     String lineNumberFromTestFileInStackTrace = "";
+     String resultOfResolveFilePathArgs0 = "/home/crio-user/workspace/chaitanyapichikala1005-ME_QMONEY_V2/qmoney/bin/main/trades.json";
+     String toStringOfObjectMapper = "com.fasterxml.jackson.databind.ObjectMapper@6150c3ec";
+     String functionNameFromTestFileInStackTrace = "mainReadFile";
+     String lineNumberFromTestFileInStackTrace = "29";
 
 
     return Arrays.asList(new String[]{valueOfArgument0, resultOfResolveFilePathArgs0,
