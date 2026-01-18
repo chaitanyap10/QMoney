@@ -27,7 +27,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 public class PortfolioManagerApplication {
-
   // TODO: CRIO_TASK_MODULE_JSON_PARSING
   //  Task:
   //       - Read the json file provided in the argument[0], The file is available in the classpath.
@@ -45,6 +44,8 @@ public class PortfolioManagerApplication {
   //  1. There can be few unused imports, you will need to fix them to make the build pass.
   //  2. You can use "./gradlew build" to check if your code builds successfully.
 
+
+  
 
   public static List<String> mainReadFile(String[] args) throws IOException, URISyntaxException {
 
@@ -74,19 +75,6 @@ public class PortfolioManagerApplication {
 
 
 
-  // TODO: CRIO_TASK_MODULE_REST_API
-  //  Find out the closing price of each stock on the end_date and return the list
-  //  of all symbols in ascending order by its close value on end date.
-
-  // Note:
-  // 1. You may have to register on Tiingo to get the api_token.
-  // 2. Look at args parameter and the module instructions carefully.
-  // 2. You can copy relevant code from #mainReadFile to parse the Json.
-  // 3. Use RestTemplate#getForObject in order to call the API,
-  //    and deserialize the results in List<Candle>
-
-
-
   private static void printJsonObject(Object object) throws IOException {
     Logger logger = Logger.getLogger(PortfolioManagerApplication.class.getCanonicalName());
     ObjectMapper mapper = new ObjectMapper();
@@ -113,6 +101,67 @@ public class PortfolioManagerApplication {
   }
 
 
+
+  private static final String key = "0009039d891377bba640a4d83c7281591525e6fc";
+   // TODO: CRIO_TASK_MODULE_REST_API
+  //  Find out the closing price of each stock on the end_date and return the list
+  //  of all symbols in ascending order by its close value on end date.
+
+  // Note:
+  // 1. You may have to register on Tiingo to get the api_token.
+  // 2. Look at args parameter and the module instructions carefully.
+  // 2. You can copy relevant code from #mainReadFile to parse the Json.
+  // 3. Use RestTemplate#getForObject in order to call the API,
+  //    and deserialize the results in List<Candle>
+
+  // Note:
+  // Remember to confirm that you are getting same results for annualized returns as in Module 3.
+  public static List<String> mainReadQuotes(String[] args) throws IOException, URISyntaxException { 
+  
+    LocalDate endDate = LocalDate.parse(args[1]); 
+    // PortfolioTrade trade = new PortfolioTrade();
+   
+    List<String> symbols = mainReadFile(args);
+  
+    RestTemplate restTemplate = new RestTemplate();
+
+    ArrayList<TotalReturnsDto> symbolAndClosingPrice = new ArrayList<>();
+
+     for(String s: symbols){
+       PortfolioTrade trade = new PortfolioTrade();
+       trade.setSymbol(s);
+       trade.setPurchaseDate(endDate);
+      String url = prepareUrl(trade, endDate, key); 
+       
+        TiingoCandle[] candlesArray = restTemplate.getForObject(url,TiingoCandle[].class);
+        
+        if(candlesArray != null && candlesArray.length > 0){
+          symbolAndClosingPrice.add(new TotalReturnsDto(s,candlesArray[0].getClose()));
+        }
+          } //sorting
+         
+          Collections.sort(symbolAndClosingPrice,new Comparator<TotalReturnsDto>(){
+
+            public int compare(TotalReturnsDto s1, TotalReturnsDto s2){
+
+              return Double.compare(s1.getClosingPrice(), s2.getClosingPrice());
+
+
+            }
+
+          });
+
+          // symbols in sorted order
+          ArrayList<String> sortedSymByPrice = new ArrayList<>();
+          for(TotalReturnsDto ele : symbolAndClosingPrice){
+            sortedSymByPrice.add(ele.getSymbol());
+          }
+
+          return sortedSymByPrice;
+            
+            }
+
+  
   // TODO: CRIO_TASK_MODULE_JSON_PARSING
   //  Follow the instructions provided in the task documentation and fill up the correct values for
   //  the variables provided. First value is provided for your reference.
@@ -156,25 +205,31 @@ public class PortfolioManagerApplication {
   }
 
 
-  // Note:
-  // Remember to confirm that you are getting same results for annualized returns as in Module 3.
-  public static List<String> mainReadQuotes(String[] args) throws IOException, URISyntaxException {
-     return Collections.emptyList();
-  }
+  
 
   // TODO:
   //  After refactor, make sure that the tests pass by using these two commands
   //  ./gradlew test --tests PortfolioManagerApplicationTest.readTradesFromJson
   //  ./gradlew test --tests PortfolioManagerApplicationTest.mainReadFile
   public static List<PortfolioTrade> readTradesFromJson(String filename) throws IOException, URISyntaxException {
-     return Collections.emptyList();
+    String json =  new String(Files.readAllBytes(resolveFileFromResources(filename).toPath()));
+    ObjectMapper objectMapper = getObjectMapper();
+
+    PortfolioTrade[] trades =
+        objectMapper.readValue(json, PortfolioTrade[].class);
+
+    return Arrays.asList(trades);
   }
 
 
   // TODO:
   //  Build the Url using given parameters and use this function in your code to cann the API.
   public static String prepareUrl(PortfolioTrade trade, LocalDate endDate, String token) {
-     return Collections.emptyList();
+    
+     String symbol = trade.getSymbol();
+     String url = "https://api.tiingo.com/tiingo/daily/"+symbol+"/prices?startDate=" +trade.getPurchaseDate().toString() +"&endDate=" + endDate.toString() + "&token=" + token;
+     return url;
+
   }
 
 

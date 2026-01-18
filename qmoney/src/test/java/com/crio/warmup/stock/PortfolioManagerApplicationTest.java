@@ -32,7 +32,7 @@ class PortfolioManagerApplicationTest {
     Assertions.assertEquals(expected, results);
   }
 
-
+    
   @Test
   void mainReadQuotes() throws Exception {
     //given
