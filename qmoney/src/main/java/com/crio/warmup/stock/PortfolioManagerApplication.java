@@ -119,32 +119,32 @@ public class PortfolioManagerApplication {
   public static List<String> mainReadQuotes(String[] args) throws IOException, URISyntaxException { 
   
     LocalDate endDate = LocalDate.parse(args[1]); 
-    // PortfolioTrade trade = new PortfolioTrade();
-   
-    List<String> symbols = mainReadFile(args);
+    List<PortfolioTrade> trades = readTradesFromJson(args[0]);
   
     RestTemplate restTemplate = new RestTemplate();
 
     ArrayList<TotalReturnsDto> symbolAndClosingPrice = new ArrayList<>();
 
-     for(String s: symbols){
-       PortfolioTrade trade = new PortfolioTrade();
-       trade.setSymbol(s);
-       trade.setPurchaseDate(endDate);
-      String url = prepareUrl(trade, endDate, key); 
+     for(PortfolioTrade t : trades){
+
+      if(t.getPurchaseDate().isAfter(endDate)){
+        throw new RuntimeException("invalid date");
+      }
+      
+      String url = prepareUrl(t, endDate, key); 
        
         TiingoCandle[] candlesArray = restTemplate.getForObject(url,TiingoCandle[].class);
         
         if(candlesArray != null && candlesArray.length > 0){
-          symbolAndClosingPrice.add(new TotalReturnsDto(s,candlesArray[0].getClose()));
+          symbolAndClosingPrice.add(new TotalReturnsDto(t.getSymbol(),candlesArray[0].getClose()));
         }
           } //sorting
          
           Collections.sort(symbolAndClosingPrice,new Comparator<TotalReturnsDto>(){
 
-            public int compare(TotalReturnsDto s1, TotalReturnsDto s2){
+            public int compare(TotalReturnsDto t1, TotalReturnsDto t2){
 
-              return Double.compare(s1.getClosingPrice(), s2.getClosingPrice());
+              return Double.compare(t1.getClosingPrice(), t2.getClosingPrice());
 
 
             }
