@@ -14,14 +14,11 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
-import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.apache.logging.log4j.ThreadContext;
+import org.springframework.cglib.core.Local;
 import org.springframework.web.client.RestTemplate;
 import java.util.*;
 
@@ -89,7 +86,7 @@ private static void printJsonObject(Object object) throws IOException {
   }
 
   private static File resolveFileFromResources(String filename) throws URISyntaxException {
-    // filename = "trades.json";
+    
     return Paths.get(Thread.currentThread().getContextClassLoader().getResource(filename).toURI()).toFile();
   }
 
@@ -107,9 +104,6 @@ private static void printJsonObject(Object object) throws IOException {
 
   }
 
-
-
-  private static final String key = "0009039d891377bba640a4d83c7281591525e6fc";
    // TODO: CRIO_TASK_MODULE_REST_API
   //  Find out the closing price of each stock on the end_date and return the list
   //  of all symbols in ascending order by its close value on end date.
@@ -123,6 +117,7 @@ private static void printJsonObject(Object object) throws IOException {
 
   // Note:
   // Remember to confirm that you are getting same results for annualized returns as in Module 3.
+  private static final String key = "0009039d891377bba640a4d83c7281591525e6fc";
   public static List<String> mainReadQuotes(String[] args) throws IOException, URISyntaxException { 
   
     LocalDate endDate = LocalDate.parse(args[1]); 
@@ -130,7 +125,7 @@ private static void printJsonObject(Object object) throws IOException {
   
     RestTemplate restTemplate = new RestTemplate();
 
-    ArrayList<TotalReturnsDto> symbolAndClosingPrice = new ArrayList<>();
+    ArrayList<TotalReturnsDto> symbolAndClosePrice = new ArrayList<>();
 
      for(PortfolioTrade t : trades){
 
@@ -143,11 +138,11 @@ private static void printJsonObject(Object object) throws IOException {
         TiingoCandle[] candlesArray = restTemplate.getForObject(url,TiingoCandle[].class);
         
         if(candlesArray != null && candlesArray.length > 0){
-          symbolAndClosingPrice.add(new TotalReturnsDto(t.getSymbol(),candlesArray[0].getClose()));
+          symbolAndClosePrice.add(new TotalReturnsDto(t.getSymbol(),candlesArray[candlesArray.length-1].getClose()));
         }
           } //sorting
          
-          Collections.sort(symbolAndClosingPrice,new Comparator<TotalReturnsDto>(){
+          Collections.sort(symbolAndClosePrice,new Comparator<TotalReturnsDto>(){
 
             public int compare(TotalReturnsDto t1, TotalReturnsDto t2){
 
@@ -160,7 +155,7 @@ private static void printJsonObject(Object object) throws IOException {
 
           // symbols in sorted order
           ArrayList<String> sortedSymByPrice = new ArrayList<>();
-          for(TotalReturnsDto ele : symbolAndClosingPrice){
+          for(TotalReturnsDto ele : symbolAndClosePrice){
             sortedSymByPrice.add(ele.getSymbol());
           }
 
@@ -241,23 +236,54 @@ private static void printJsonObject(Object object) throws IOException {
   // TODO:
   //  Ensure all tests are passing using below command
   //  ./gradlew test --tests ModuleThreeRefactorTest
-  static Double getOpeningPriceOnStartDate(List<Candle> candles) {
-     return 0.0;
+   public static Double getOpeningPriceOnStartDate(List<Candle> candles) {
+     return candles.get(0).getOpen();
   }
 
 
   public static Double getClosingPriceOnEndDate(List<Candle> candles) {
-     return 0.0;
+
+     return candles.get(candles.size()-1).getClose();
   }
 
 
   public static List<Candle> fetchCandles(PortfolioTrade trade, LocalDate endDate, String token) {
-     return CollectionType.emptyList();
-  }
+    RestTemplate restTemplate = new RestTemplate();
+    String url = prepareUrl(trade, endDate, key); 
+    TiingoCandle[] candlesArray = restTemplate.getForObject(url,TiingoCandle[].class);
+
+    return Arrays.asList(candlesArray);
+}
 
   public static List<AnnualizedReturn> mainCalculateSingleReturn(String[] args)
       throws IOException, URISyntaxException {
-     return Collections.emptyList();
+
+        LocalDate endDate = LocalDate.parse(args[1]);
+        List<PortfolioTrade> trades = readTradesFromJson(args[0]);
+        List<AnnualizedReturn> annualizedReturns = new ArrayList<>();
+
+        for(PortfolioTrade trade : trades){
+          List<Candle> candles = fetchCandles(trade, endDate, getToken());
+          if(candles != null && candles.size() !=0){
+            Double buyPrice = getOpeningPriceOnStartDate(candles);
+            Double sellPrice = getClosingPriceOnEndDate(candles);
+            AnnualizedReturn a = calculateAnnualizedReturns(endDate, trade, buyPrice, sellPrice);
+            annualizedReturns.add(a);
+          }
+        }
+
+        Collections.sort(annualizedReturns, new Comparator<AnnualizedReturn>() {
+          public int compare(AnnualizedReturn a1, AnnualizedReturn a2){
+
+            return a2.getAnnualizedReturn().compareTo(a1.getAnnualizedReturn());
+
+          }
+           
+          
+        });
+        return annualizedReturns;
+
+     
   }
 
   // TODO: CRIO_TASK_MODULE_CALCULATIONS
@@ -272,10 +298,29 @@ private static void printJsonObject(Object object) throws IOException {
   //  Test the same using below specified command. The build should be successful.
   //     ./gradlew test --tests PortfolioManagerApplicationTest.testCalculateAnnualizedReturn
 
+  
+
   public static AnnualizedReturn calculateAnnualizedReturns(LocalDate endDate,
       PortfolioTrade trade, Double buyPrice, Double sellPrice) {
-      return new AnnualizedReturn("", 0.0, 0.0);
+
+        Double totalReturns = (sellPrice-buyPrice)/buyPrice;
+
+        LocalDate startDate = trade.getPurchaseDate();
+
+        long totalDays = ChronoUnit.DAYS.between(startDate, endDate);
+
+       if(totalDays <=0){
+        return new AnnualizedReturn(trade.getSymbol(), 0.0, totalReturns);
+       }
+        Double years = (double) (totalDays/365.0) ;
+
+        Double annualizedReturn =  Math.pow(1+totalReturns, 1/years) -1;
+
+
+      return new AnnualizedReturn(trade.getSymbol(), annualizedReturn, totalReturns);
   }
+
+  
 
 
   public static void main(String[] args) throws Exception {
@@ -291,6 +336,10 @@ private static void printJsonObject(Object object) throws IOException {
 
     printJsonObject(mainCalculateSingleReturn(args));
 
+  }
+
+  public static String getToken() {
+    return key;
   }
 }
 
