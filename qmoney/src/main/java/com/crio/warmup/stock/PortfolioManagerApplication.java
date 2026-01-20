@@ -117,7 +117,7 @@ private static void printJsonObject(Object object) throws IOException {
 
   // Note:
   // Remember to confirm that you are getting same results for annualized returns as in Module 3.
-  private static final String key = "0009039d891377bba640a4d83c7281591525e6fc";
+  private static final String key = "4c39b79fffe8454fa9c09069c948a567fae3c204";
   public static List<String> mainReadQuotes(String[] args) throws IOException, URISyntaxException { 
   
     LocalDate endDate = LocalDate.parse(args[1]); 
