@@ -6,6 +6,9 @@ import com.crio.warmup.stock.dto.*;
 import com.crio.warmup.stock.log.UncaughtExceptionHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.type.CollectionType;
+import com.crio.warmup.stock.portfolio.PortfolioManager;
+import com.crio.warmup.stock.portfolio.PortfolioManagerFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import java.io.File;
 import java.io.IOException;
@@ -14,6 +17,10 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -21,6 +28,7 @@ import org.apache.logging.log4j.ThreadContext;
 import org.springframework.cglib.core.Local;
 import org.springframework.web.client.RestTemplate;
 import java.util.*;
+import org.springframework.web.client.RestTemplate;
 
 
 public class PortfolioManagerApplication {
@@ -117,7 +125,7 @@ private static void printJsonObject(Object object) throws IOException {
 
   // Note:
   // Remember to confirm that you are getting same results for annualized returns as in Module 3.
-  private static final String key = "4c39b79fffe8454fa9c09069c948a567fae3c204";
+   private static final String key = "0009039d891377bba640a4d83c7281591525e6fc";
   public static List<String> mainReadQuotes(String[] args) throws IOException, URISyntaxException { 
   
     LocalDate endDate = LocalDate.parse(args[1]); 
@@ -217,8 +225,7 @@ private static void printJsonObject(Object object) throws IOException {
     String json =  new String(Files.readAllBytes(resolveFileFromResources(filename).toPath()));
     ObjectMapper objectMapper = getObjectMapper();
 
-    PortfolioTrade[] trades =
-        objectMapper.readValue(json, PortfolioTrade[].class);
+    PortfolioTrade[] trades = objectMapper.readValue(json, PortfolioTrade[].class);
 
     return Arrays.asList(trades);
   }
@@ -233,9 +240,7 @@ private static void printJsonObject(Object object) throws IOException {
      return url;
 
   }
-  // TODO:
-  //  Ensure all tests are passing using below command
-  //  ./gradlew test --tests ModuleThreeRefactorTest
+  
    public static Double getOpeningPriceOnStartDate(List<Candle> candles) {
      return candles.get(0).getOpen();
   }
@@ -255,91 +260,99 @@ private static void printJsonObject(Object object) throws IOException {
     return Arrays.asList(candlesArray);
 }
 
-  public static List<AnnualizedReturn> mainCalculateSingleReturn(String[] args)
-      throws IOException, URISyntaxException {
+  public static List<AnnualizedReturn> mainCalculateSingleReturn(String[] args)throws IOException, URISyntaxException 
+  {
 
-        LocalDate endDate = LocalDate.parse(args[1]);
-        List<PortfolioTrade> trades = readTradesFromJson(args[0]);
-        List<AnnualizedReturn> annualizedReturns = new ArrayList<>();
+    LocalDate endDate = LocalDate.parse(args[1]);
+    List<PortfolioTrade> trades = readTradesFromJson(args[0]);
+    List<AnnualizedReturn> annualizedReturns = new ArrayList<>();
 
-        for(PortfolioTrade trade : trades){
-          List<Candle> candles = fetchCandles(trade, endDate, getToken());
-          if(candles != null && candles.size() !=0){
-            Double buyPrice = getOpeningPriceOnStartDate(candles);
-            Double sellPrice = getClosingPriceOnEndDate(candles);
-            AnnualizedReturn a = calculateAnnualizedReturns(endDate, trade, buyPrice, sellPrice);
-            annualizedReturns.add(a);
-          }
-        }
+    for(PortfolioTrade trade : trades)
+    {
+      List<Candle> candles = fetchCandles(trade, endDate, getToken());
+      if(candles != null && candles.size() !=0)
+      {
+      Double buyPrice = getOpeningPriceOnStartDate(candles);
+      Double sellPrice = getClosingPriceOnEndDate(candles);
+      AnnualizedReturn a = calculateAnnualizedReturns(endDate, trade, buyPrice, sellPrice);
+      annualizedReturns.add(a);
+      }
+    }
 
-        Collections.sort(annualizedReturns, new Comparator<AnnualizedReturn>() {
-          public int compare(AnnualizedReturn a1, AnnualizedReturn a2){
-
-            return a2.getAnnualizedReturn().compareTo(a1.getAnnualizedReturn());
-
-          }
+    Collections.sort(annualizedReturns, new Comparator<AnnualizedReturn>()
+    {
+      public int compare(AnnualizedReturn a1, AnnualizedReturn a2)
+      {
+        return a2.getAnnualizedReturn().compareTo(a1.getAnnualizedReturn());
+      }
            
           
-        });
-        return annualizedReturns;
+    });
+    return annualizedReturns;
 
      
   }
+ public static AnnualizedReturn calculateAnnualizedReturns(LocalDate endDate,PortfolioTrade trade, Double buyPrice, Double sellPrice) 
+  {
 
-  // TODO: CRIO_TASK_MODULE_CALCULATIONS
-  //  Return the populated list of AnnualizedReturn for all stocks.
-  //  Annualized returns should be calculated in two steps:
-  //   1. Calculate totalReturn = (sell_value - buy_value) / buy_value.
-  //      1.1 Store the same as totalReturns
-  //   2. Calculate extrapolated annualized returns by scaling the same in years span.
-  //      The formula is:
-  //      annualized_returns = (1 + total_returns) ^ (1 / total_num_years) - 1
-  //      2.1 Store the same as annualized_returns
-  //  Test the same using below specified command. The build should be successful.
-  //     ./gradlew test --tests PortfolioManagerApplicationTest.testCalculateAnnualizedReturn
+    Double totalReturns = (sellPrice-buyPrice)/buyPrice;
+    LocalDate startDate = trade.getPurchaseDate();
+    long totalDays = ChronoUnit.DAYS.between(startDate, endDate);
 
-  
-
-  public static AnnualizedReturn calculateAnnualizedReturns(LocalDate endDate,
-      PortfolioTrade trade, Double buyPrice, Double sellPrice) {
-
-        Double totalReturns = (sellPrice-buyPrice)/buyPrice;
-
-        LocalDate startDate = trade.getPurchaseDate();
-
-        long totalDays = ChronoUnit.DAYS.between(startDate, endDate);
-
-       if(totalDays <=0){
-        return new AnnualizedReturn(trade.getSymbol(), 0.0, totalReturns);
-       }
-        Double years = (double) (totalDays/365.0) ;
-
-        Double annualizedReturn =  Math.pow(1+totalReturns, 1/years) -1;
-
-
-      return new AnnualizedReturn(trade.getSymbol(), annualizedReturn, totalReturns);
+    if(totalDays <=0)
+    {
+      return new AnnualizedReturn(trade.getSymbol(), 0.0, totalReturns);
+    }
+      
+    Double years = (double) (totalDays/365.0) ;
+    Double annualizedReturn =  Math.pow(1+totalReturns, 1/years) -1;
+    return new AnnualizedReturn(trade.getSymbol(), annualizedReturn, totalReturns);
   }
 
-  
 
+
+  // TODO: CRIO_TASK_MODULE_REFACTOR
+  //  Once you are done with the implementation inside PortfolioManagerImpl and
+  //  PortfolioManagerFactory, create PortfolioManager using PortfolioManagerFactory.
+  //  Refer to the code from previous modules to get the List<PortfolioTrades> and endDate, and
+  //  call the newly implemented method in PortfolioManager to calculate the annualized returns.
+
+  // Note:
+  // Remember to confirm that you are getting same results for annualized returns as in Module 3.
+
+  // public static List<AnnualizedReturn> mainCalculateReturnsAfterRefactor(String[] args)
+  //     throws Exception {
+  //      String file = args[0];
+  //      LocalDate endDate = LocalDate.parse(args[1]);
+  //      String contents = readFileAsString(file);
+  //      ObjectMapper objectMapper = getObjectMapper();
+  //     //  List<AnnualizedReturn> calculateAnnualizedReturn = portfolioManager.calculateAnnualizedReturn(Arrays.asList(portfolioTrades), endDate);
+  //     List<AnnualizedReturn> calculateAnnualizedReturn = portfolioManager.calculateAnnualizedReturn(Arrays.asList(file), endDate);
+      
+  //     return calculateAnnualizedReturn;
+  // }
+
+ 
+
+  private static String readFileAsString(String file) {
+    return null;
+  }
+
+  public static String getToken() {
+    return key;
+  }
 
   public static void main(String[] args) throws Exception {
     Thread.setDefaultUncaughtExceptionHandler(new UncaughtExceptionHandler());
     ThreadContext.put("runId", UUID.randomUUID().toString());
 
     printJsonObject(mainReadFile(args));
-
-
     printJsonObject(mainReadQuotes(args));
-
-
-
     printJsonObject(mainCalculateSingleReturn(args));
+    // printJsonObject(mainCalculateReturnsAfterRefactor(args));
 
   }
 
-  public static String getToken() {
-    return key;
-  }
+  
 }
 
